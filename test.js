@@ -86,6 +86,26 @@ test('custom binary', async t => {
 	}
 });
 
+test('args split per the kernel', async t => {
+	if (process.platform !== 'linux') {
+		t.pass('Kernel argument vector is only read on Linux');
+		return;
+	}
+
+	const arguments_ = ['./fixtures/sleep-forever.js', 'arg1', 'arg with space'];
+	const sleepForever = childProcess.spawn(nodeBinaryName, arguments_);
+
+	const list = await psList();
+	const record = list.find(process_ => process_.pid === sleepForever.pid);
+
+	sleepForever.kill(9);
+	await once(sleepForever, 'exit');
+
+	t.deepEqual(record.args, arguments_);
+	// The joined `cmd` cannot separate two arguments from one containing spaces
+	t.is(record.cmd, `${nodeBinaryName} ${arguments_.join(' ')}`);
+});
+
 test('path resolution', async t => {
 	if (isWindows) {
 		t.pass('Path resolution test skipped on Windows');

@@ -22,6 +22,15 @@ export type ProcessDescriptor = {
 	readonly cmd?: string;
 
 	/**
+	Process arguments, split exactly as the kernel recorded them, excluding the executable.
+
+	On Linux this is read from `/proc/{pid}/cmdline`, so an argument containing spaces stays a single element. This is `[]` when the arguments cannot be read, and it is only populated on Linux.
+
+	Not supported on Windows.
+	*/
+	readonly args?: string[];
+
+	/**
 	CPU usage as a percentage (0-100).
 
 	Not supported on Windows.

@@ -96,6 +96,30 @@ const resolveExecutablePath = (operatingSystemPlatform, processId, commandLine) 
 	return extractExecutablePath(commandLine);
 };
 
+// Read the kernel's argv for a process
+// Linux exposes the raw NUL-delimited argument vector at /proc/{pid}/cmdline, so an
+// argument containing spaces stays a single element. The space-joined `ps -o args` output
+// (`cmd`) cannot make that distinction, which is the reason this property exists.
+const readArgumentVector = processId => {
+	if (process.platform !== 'linux' || !processId) {
+		return [];
+	}
+
+	try {
+		const raw = fs.readFileSync(`/proc/${processId}/cmdline`, 'utf8');
+		const parts = raw.split('\0');
+
+		// The vector is NUL-terminated, which leaves one trailing empty element
+		if (parts.at(-1) === '') {
+			parts.pop();
+		}
+
+		return parts;
+	} catch {
+		return [];
+	}
+};
+
 // Parse and validate numeric field with fallback
 const parseNumericField = (fieldValue, parserFunction = Number.parseInt, defaultValue = 0) => {
 	if (!fieldValue) {
@@ -131,6 +155,9 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 	// Derive process name: prefer basename of path, fallback to command name
 	const derivedProcessName = resolvedExecutablePath ? path.basename(resolvedExecutablePath) : (commandName || '');
 
+	// Kernel argv, with the executable element removed
+	const argumentVector = readArgumentVector(parsedProcessId);
+
 	return {
 		pid: parsedProcessId,
 		ppid: parsedParentProcessId,
@@ -141,6 +168,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 		path: resolvedExecutablePath,
 		startTime: makeStartTime(startTimeString),
 		cmd: command || '',
+		args: argumentVector.slice(1),
 	};
 };
 
